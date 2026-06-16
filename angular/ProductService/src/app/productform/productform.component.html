@@ -1,0 +1,7 @@
+<form class="Product-form" #myForm="ngForm" (submit)="saveProduct(myForm.value)">
+    <h1>form contener</h1>
+    <div class="Product-controller"> <label for="pname"></label> Product name<input type="text" name="pname" ngModel></div>
+   <div class="Product-controller"> <label for="price"></label>Product Price<input type="number" name="price"ngModel></div>
+    <div class="Product-controller"> <label for="quantity"></label>Product Quantity<input type="number" name="quantity" ngModel></div>
+    <div class="Product-controller"><input type="submit"></div>
+</form>

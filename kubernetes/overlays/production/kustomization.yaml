@@ -1,0 +1,71 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+commonLabels:
+  environment: production
+
+images:
+  - name: BACKEND_IMAGE
+    newName: ECR_BACKEND_REPO
+    newTag: stable
+  - name: FRONTEND_IMAGE
+    newName: ECR_FRONTEND_REPO
+    newTag: stable
+
+patches:
+  - target:
+      kind: ServiceAccount
+      name: backend-sa
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/eks.amazonaws.com~1role-arn
+        value: BACKEND_IRSA_ROLE_ARN
+  - target:
+      kind: ServiceAccount
+      name: external-secrets-sa
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/eks.amazonaws.com~1role-arn
+        value: EXTERNAL_SECRETS_IRSA_ROLE_ARN
+  - target:
+      kind: SecretStore
+      name: aws-secrets-manager
+    patch: |-
+      - op: replace
+        path: /spec/provider/aws/region
+        value: AWS_REGION
+  - target:
+      kind: ExternalSecret
+      name: db-credentials
+    patch: |-
+      - op: replace
+        path: /spec/data/0/remoteRef/key
+        value: DB_SECRET_NAME
+      - op: replace
+        path: /spec/data/1/remoteRef/key
+        value: DB_SECRET_NAME
+      - op: replace
+        path: /spec/data/2/remoteRef/key
+        value: DB_SECRET_NAME
+      - op: replace
+        path: /spec/data/3/remoteRef/key
+        value: DB_SECRET_NAME
+      - op: replace
+        path: /spec/data/4/remoteRef/key
+        value: DB_SECRET_NAME
+  - target:
+      kind: Ingress
+      name: frontend-ingress
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1load-balancer-name
+        value: productservice-production-frontend-alb
+
+replicas:
+  - name: backend
+    count: 3
+  - name: frontend
+    count: 3

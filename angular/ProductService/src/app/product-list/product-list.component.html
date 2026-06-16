@@ -1,0 +1,18 @@
+<table class="product-header">
+    <tr>
+        <th>Product id</th>
+        <th>Product name</th>
+        <th>Product price</th>
+        <th>Product Quantity</th>
+        <th>Action</th>
+    </tr>
+    <tr *ngFor="let Prod of productList">
+        <td>{{Prod.pid}}</td>
+        <td>{{Prod.pname}}</td>
+        <td>{{Prod.price}}</td>
+        <td>{{Prod.quantity}}</td>
+        <td><button (click)="dleteProrduct(Prod.pid)">Delete</button></td>
+    </tr>
+</table>
+
+

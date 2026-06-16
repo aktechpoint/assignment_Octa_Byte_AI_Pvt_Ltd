@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: productservice
+  namespace: argocd
+spec:
+  description: Product Service application project
+  sourceRepos:
+    - '*'
+  destinations:
+    - namespace: productservice
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'

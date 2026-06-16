@@ -1,0 +1,9 @@
+table,tr,td,th{
+    border: solid 2px;
+}
+.product-header{
+    color: black;
+     margin: auto;
+     text-align: center;
+     max-width: 90%;
+ }

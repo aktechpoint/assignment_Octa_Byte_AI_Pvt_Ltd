@@ -1,0 +1,82 @@
+pipeline {
+    agent any
+
+    environment {
+        AWS_REGION        = 'us-east-1'
+        PROJECT_NAME      = 'productservice'
+        ECR_BACKEND_REPO  = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${PROJECT_NAME}-staging-backend"
+        ECR_FRONTEND_REPO = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${PROJECT_NAME}-staging-frontend"
+        IMAGE_TAG         = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Backend Tests') {
+            steps {
+                dir('Productservice') {
+                    sh './mvnw test -B'
+                }
+            }
+            post {
+                failure {
+                    script { notifyFailure('Backend tests failed') }
+                }
+            }
+        }
+
+        stage('Frontend Tests') {
+            steps {
+                dir('angular/ProductService') {
+                    sh 'npm ci'
+                    sh 'npm test -- --watch=false --browsers=ChromeHeadless'
+                }
+            }
+            post {
+                failure {
+                    script { notifyFailure('Frontend tests failed') }
+                }
+            }
+        }
+
+        stage('Security Scan') {
+            parallel {
+                stage('Maven Dependency Check') {
+                    steps {
+                        dir('Productservice') {
+                            sh './mvnw org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7 || true'
+                        }
+                    }
+                }
+                stage('npm audit') {
+                    steps {
+                        dir('angular/ProductService') {
+                            sh 'npm audit --audit-level=high || true'
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'CI pipeline passed.'
+        }
+        failure {
+            script { notifyFailure('CI pipeline failed') }
+        }
+    }
+}
+
+def notifyFailure(String message) {
+    echo "NOTIFICATION: ${message}"
+    // Uncomment and configure for Slack:
+    // slackSend(channel: '#devops-alerts', color: 'danger', message: "${message} - ${env.JOB_NAME} #${env.BUILD_NUMBER}")
+    // Or email:
+    // emailext(subject: "Jenkins CI Failed: ${env.JOB_NAME}", body: message, to: '${NOTIFY_EMAIL}')
+}

@@ -1,0 +1,78 @@
+
+# === Node / Angular ===
+node_modules/
+dist/
+.tmp/
+.angular/
+coverage/
+npm-debug.log
+yarn-error.log
+.env
+
+# === Java / Spring Boot ===
+*.class
+*.jar
+*.war
+*.ear
+*.log
+*.iml
+target/
+bin/
+build/
+out/
+.gradle/
+.factorypath
+
+# === IDEs ===
+# IntelliJ
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Eclipse
+.project
+.classpath
+.settings/
+
+# VS Code
+.vscode/
+
+# === System Files ===
+.DS_Store
+Thumbs.db
+
+# === Misc ===
+logs/
+*.log
+*.swp
+*.swo
+*.bak
+
+# === Environment / Secrets ===
+.env
+.env.*
+!.env.example
+
+# === Terraform (ECS) ===
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/.terraform.lock.hcl
+terraform/terraform.tfvars
+terraform/bootstrap/.terraform/
+terraform/bootstrap/*.tfstate
+terraform/bootstrap/*.tfstate.*
+
+# === Terraform Kubernetes (EKS) ===
+terraform-kubernetes/.terraform/
+terraform-kubernetes/*.tfstate
+terraform-kubernetes/*.tfstate.*
+terraform-kubernetes/.terraform.lock.hcl
+terraform-kubernetes/terraform.tfvars
+
+# === Optional ===
+# Ignore frontend or backend separately if in subfolders
+# /frontend/node_modules/
+/frontend/dist/
+/backend/target/

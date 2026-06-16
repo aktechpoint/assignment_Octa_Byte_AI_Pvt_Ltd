@@ -1,0 +1,13 @@
+.Product-form{
+    max-width: 90%;
+    margin: 1rem 0 0 35rem;
+}
+.Product-controller{
+    margin: 1rem 0;
+}
+.Product-controller input{
+    display: block;
+    border:solid  1px yellow;
+    border-radius: 2px;
+    width: 200px;
+}

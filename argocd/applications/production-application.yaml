@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: productservice-production
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # Production requires MANUAL sync - no automated syncPolicy
+    argocd.argoproj.io/sync-options: ManualSync=true
+spec:
+  project: productservice
+  source:
+    repoURL: https://github.com/aktechpoint/assignment_Octa_Byte_AI_Pvt_Ltd.git
+    targetRevision: main
+    path: kubernetes/overlays/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: productservice
+  # NO automated sync - manual intervention required via ArgoCD UI or CLI
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

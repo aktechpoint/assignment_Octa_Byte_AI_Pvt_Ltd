@@ -1,0 +1,19 @@
+aws_region  = "us-east-1"
+project_name = "productservice"
+environment = "staging"
+
+eks_cluster_version    = "1.29"
+eks_node_instance_types = ["t3.medium"]
+eks_node_desired_size  = 2
+eks_node_min_size      = 1
+eks_node_max_size      = 4
+
+db_instance_class        = "db.t3.micro"
+db_allocated_storage     = 20
+db_backup_retention_days = 7
+
+install_argocd           = true
+install_jenkins          = true
+install_external_secrets = true
+
+alarm_email = "devops@example.com"

@@ -1,0 +1,130 @@
+pipeline {
+    agent any
+
+    environment {
+        AWS_REGION         = 'us-east-1'
+        PROJECT_NAME       = 'productservice'
+        EKS_CLUSTER        = "${PROJECT_NAME}-staging-eks"
+        ECR_BACKEND_REPO   = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${PROJECT_NAME}-staging-backend"
+        ECR_FRONTEND_REPO  = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${PROJECT_NAME}-staging-frontend"
+        IMAGE_TAG          = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+        KUSTOMIZE_STAGING  = 'kubernetes/overlays/staging'
+        KUSTOMIZE_PROD     = 'kubernetes/overlays/production'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Run CI Tests') {
+            steps {
+                build job: 'productservice-ci', wait: true
+            }
+        }
+
+        stage('Build & Push Docker Images') {
+            steps {
+                script {
+                    sh """
+                        aws ecr get-login-password --region ${AWS_REGION} | docker login --username AWS --password-stdin ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+
+                        docker build -t ${ECR_BACKEND_REPO}:${IMAGE_TAG} -t ${ECR_BACKEND_REPO}:latest ./Productservice
+                        docker push ${ECR_BACKEND_REPO}:${IMAGE_TAG}
+                        docker push ${ECR_BACKEND_REPO}:latest
+
+                        docker build -t ${ECR_FRONTEND_REPO}:${IMAGE_TAG} -t ${ECR_FRONTEND_REPO}:latest ./angular/ProductService
+                        docker push ${ECR_FRONTEND_REPO}:${IMAGE_TAG}
+                        docker push ${ECR_FRONTEND_REPO}:latest
+                    """
+                }
+            }
+        }
+
+        stage('Container Vulnerability Scan') {
+            steps {
+                sh """
+                    trivy image --severity HIGH,CRITICAL --exit-code 0 ${ECR_BACKEND_REPO}:latest
+                    trivy image --severity HIGH,CRITICAL --exit-code 0 ${ECR_FRONTEND_REPO}:latest
+                """
+            }
+        }
+
+        stage('Update Kustomize Image Tags (Staging)') {
+            steps {
+                sh """
+                    cd ${KUSTOMIZE_STAGING}
+                    kustomize edit set image BACKEND_IMAGE=${ECR_BACKEND_REPO}:${IMAGE_TAG}
+                    kustomize edit set image FRONTEND_IMAGE=${ECR_FRONTEND_REPO}:${IMAGE_TAG}
+                """
+                sh """
+                    git config user.email jenkins@productservice.local
+                    git config user.name Jenkins
+                    git add ${KUSTOMIZE_STAGING}/kustomization.yaml
+                    git commit -m "ci: update staging images to ${IMAGE_TAG}" || true
+                    git push origin HEAD:main
+                """
+            }
+        }
+
+        stage('Deploy to Staging (ArgoCD Auto-Sync)') {
+            steps {
+                sh """
+                    aws eks update-kubeconfig --region ${AWS_REGION} --name ${EKS_CLUSTER}
+                    argocd app sync productservice-staging --prune
+                    argocd app wait productservice-staging --health --timeout 300
+                """
+            }
+        }
+
+        stage('Manual Approval for Production') {
+            steps {
+                input message: 'Staging deployment successful. Approve production deployment?',
+                      ok: 'Deploy to Production',
+                      submitterParameter: 'APPROVER'
+            }
+        }
+
+        stage('Update Kustomize Image Tags (Production)') {
+            steps {
+                sh """
+                    cd ${KUSTOMIZE_PROD}
+                    kustomize edit set image BACKEND_IMAGE=${ECR_BACKEND_REPO}:${IMAGE_TAG}
+                    kustomize edit set image FRONTEND_IMAGE=${ECR_FRONTEND_REPO}:${IMAGE_TAG}
+                """
+                sh """
+                    git config user.email jenkins@productservice.local
+                    git config user.name Jenkins
+                    git add ${KUSTOMIZE_PROD}/kustomization.yaml
+                    git commit -m "ci: update production images to ${IMAGE_TAG} (approved by ${APPROVER})"
+                    git push origin HEAD:main
+                """
+            }
+        }
+
+        stage('Deploy to Production (ArgoCD Manual Sync)') {
+            steps {
+                sh """
+                    aws eks update-kubeconfig --region ${AWS_REGION} --name ${PROJECT_NAME}-production-eks
+                    argocd app sync productservice-production --prune
+                    argocd app wait productservice-production --health --timeout 600
+                """
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "CD pipeline completed. Production deployed with approval from ${env.APPROVER ?: 'N/A'}"
+        }
+        failure {
+            script { notifyFailure('CD pipeline failed') }
+        }
+    }
+}
+
+def notifyFailure(String message) {
+    echo "NOTIFICATION: ${message}"
+}
